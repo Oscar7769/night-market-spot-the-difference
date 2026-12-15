@@ -1,75 +1,160 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>夜市找不同 — Spot the Difference</title>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>夜市找不同 — Night Market Spot the Difference</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#17132b;color:#fff}
-header{max-width:1180px;margin:auto;padding:22px 18px 8px;display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
-h1{margin:0;font-size:34px;letter-spacing:.02em}.sub{opacity:.78;margin-top:6px}
-.stats{display:flex;gap:10px;flex-wrap:wrap}.pill{background:#2a2350;border:1px solid #4a3f8f;padding:10px 14px;border-radius:999px;font-weight:700}
-main{max-width:1180px;margin:auto;padding:14px 18px 28px}
-.boards{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:760px){.boards{grid-template-columns:1fr}}
-.board{position:relative;border-radius:18px;overflow:hidden;border:3px solid #4a3f8f;background:#87ceeb;cursor:crosshair;box-shadow:0 14px 36px #0008}
-.board svg{display:block;width:100%;height:auto}
-.marker{position:absolute;width:54px;height:54px;border:4px solid #22ff99;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 3px #063,0 0 18px #22ff99}
-.miss{position:absolute;color:#ff5470;font-size:34px;font-weight:900;transform:translate(-50%,-50%);pointer-events:none;text-shadow:0 2px 8px #000}
-.controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}button{border:0;border-radius:12px;padding:12px 18px;font-size:16px;font-weight:800;cursor:pointer;background:#ffd166;color:#241a00}button.secondary{background:#39306e;color:#fff}
-#msg{font-size:19px;font-weight:700;margin-top:14px;min-height:28px}.hintPulse{position:absolute;width:74px;height:74px;border:4px dashed #ffd166;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;animation:p 1s infinite}@keyframes p{50%{scale:1.18;opacity:.45}}
-</style></head><body>
-<header><div><h1>🏮 夜市找不同</h1><div class="sub">左右兩張圖有 8 個不同，點任何一邊都可以。找齊就贏，點錯扣 5 秒。</div></div>
-<div class="stats"><div class="pill">找到 <span id="found">0</span> / 8</div><div class="pill">還剩 <span id="left">8</span> 個</div><div class="pill">時間 <span id="time">0:00</span></div><div class="pill">失誤 <span id="misses">0</span></div></div></header>
-<main><div class="boards"><div class="board" id="leftBoard"></div><div class="board" id="rightBoard"></div></div>
-<div class="controls"><button onclick="restart()">重新開始</button><button class="secondary" onclick="giveHint()">提示（+10 秒）</button></div>
-<div id="msg">開始找吧，眼睛別眨太久。</div></main>
+  body { margin:0; font-family:system-ui,"Noto Sans TC",sans-serif; background:#14102a; color:#fff7e6; text-align:center; }
+  h1 { margin:14px 0 4px; font-size:28px; letter-spacing:2px; }
+  .sub { opacity:.85; margin:0 0 10px; }
+  #hud { display:flex; gap:18px; justify-content:center; align-items:center; margin:8px 0 12px; font-size:18px; }
+  button { background:#ffcf4d; border:0; border-radius:999px; padding:8px 18px; font-size:16px; cursor:pointer; font-weight:700; }
+  button:hover { background:#ffd970; }
+  #stage { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; padding:0 10px 18px; }
+  .panel { position:relative; width:min(46vw,560px); aspect-ratio:4/3; border-radius:14px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.45); cursor:pointer; }
+  .panel svg { width:100%; height:100%; display:block; }
+  .ring { position:absolute; width:11%; aspect-ratio:1; border:4px solid #2ee66b; border-radius:50%; transform:translate(-50%,-50%); pointer-events:none; box-shadow:0 0 0 3px rgba(0,0,0,.35); }
+  .ring.hint { border-color:#ffcf4d; animation:pulse .5s ease-in-out 4 alternate; }
+  @keyframes pulse { from { scale:.8; } to { scale:1.15; } }
+  #msg { min-height:28px; font-size:20px; font-weight:700; color:#ffcf4d; }
+</style>
+</head>
+<body>
+<h1>🌙 夜市找不同</h1>
+<p class="sub">左右兩張夜市圖有 8 個不同，點任一邊找出來！點錯 +5 秒，提示 +10 秒。</p>
+<div id="hud">
+  <span>還剩 <b id="left">8</b> 個</span>
+  <span>時間 <b id="clock">0</b> 秒</span>
+  <button id="hintBtn" type="button">提示</button>
+  <button id="againBtn" type="button">重開</button>
+</div>
+<div id="msg"></div>
+<div id="stage">
+  <div class="panel" id="leftPanel"></div>
+  <div class="panel" id="rightPanel"></div>
+</div>
 <script>
-const diffs=[
- {id:'moon',x:84,y:14,r:9,label:'月亮形狀'},
- {id:'sign',x:28,y:31,r:11,label:'招牌文字'},
- {id:'lantern',x:61,y:24,r:8,label:'燈籠顏色'},
- {id:'window',x:76,y:42,r:8,label:'窗戶燈光'},
- {id:'cat',x:18,y:76,r:9,label:'攤位旁的貓'},
- {id:'scooter',x:68,y:78,r:12,label:'機車顏色'},
- {id:'flower',x:44,y:66,r:8,label:'盆栽的花'},
- {id:'star',x:48,y:12,r:7,label:'少了一顆星星'},
+const DIFFS = [
+  { id:"moon",    x:84, y:14, r:7 },
+  { id:"sign",    x:30, y:38, r:8 },
+  { id:"lantern", x:62, y:30, r:7 },
+  { id:"window",  x:14, y:26, r:7 },
+  { id:"cat",     x:72, y:82, r:8 },
+  { id:"scooter", x:20, y:84, r:9 },
+  { id:"flowers", x:48, y:78, r:7 },
+  { id:"star",    x:52, y:12, r:6 }
 ];
-let found=new Set(),misses=0,seconds=0,timer=null,penalty=0;
-function scene(right){
- const moon=right?'<circle cx="470" cy="62" r="30" fill="#ffe9a8"/><circle cx="486" cy="54" r="27" fill="#20315f"/>':'<circle cx="470" cy="62" r="30" fill="#ffe9a8"/>';
- const sign=right?'豆花':'雞排';
- const lantern=right?'#38b6ff':'#ff4757';
- const win=right?'#24304f':'#ffd166';
- const cat=right?'':'<g><ellipse cx="98" cy="342" rx="25" ry="16" fill="#333"/><circle cx="120" cy="330" r="13" fill="#333"/><path d="M111 320l-4-12 12 7M126 319l6-11 5 13" fill="#333"/><circle cx="116" cy="329" r="2" fill="#ffd166"/><circle cx="125" cy="329" r="2" fill="#ffd166"/></g>';
- const scooter=right?'#ff8fab':'#2ec4b6';
- const flower=right?'':'<circle cx="242" cy="292" r="10" fill="#ff5d8f"/><circle cx="258" cy="300" r="8" fill="#ffd166"/>';
- const star=right?'':'<path d="M270 42l5 13 14 1-11 9 3 14-11-8-11 8 3-14-11-9 14-1z" fill="#fff7ae"/>';
- return `<svg viewBox="0 0 560 440" role="img" aria-label="台灣夜市插圖">
- <defs><linearGradient id="sky${right?'r':'l'}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#20315f"/><stop offset="1" stop-color="#6a4c93"/></linearGradient></defs>
- <rect width="560" height="440" fill="url(#sky${right?'r':'l'})"/>${moon}${star}
- <g fill="#fff"><circle cx="60" cy="50" r="3"/><circle cx="150" cy="82" r="2.5"/><circle cx="350" cy="58" r="3"/><circle cx="410" cy="105" r="2.5"/></g>
- <rect x="360" y="120" width="170" height="220" fill="#4b3a6b"/><rect x="386" y="150" width="48" height="58" fill="${win}" stroke="#fff3"/><rect x="455" y="150" width="48" height="58" fill="#ffd166" stroke="#fff3"/><rect x="386" y="235" width="48" height="58" fill="#ffd166" stroke="#fff3"/><rect x="455" y="235" width="48" height="58" fill="#8ecae6" stroke="#fff3"/>
- <rect x="38" y="170" width="285" height="170" fill="#8a4b2a"/><path d="M22 178L180 105l158 73z" fill="#c0392b"/><path d="M22 178h316l-18 28H40z" fill="#e67e22"/>
- <rect x="82" y="118" width="150" height="52" rx="10" fill="#fff3cd" stroke="#b9770e" stroke-width="5"/><text x="157" y="156" text-anchor="middle" font-size="38" font-weight="900" fill="#a93226">${sign}</text>
- <g stroke="#2c1c12" stroke-width="3"><path d="M50 205h260"/></g>
- <g><ellipse cx="92" cy="232" rx="24" ry="30" fill="#ff9f1c"/><ellipse cx="180" cy="232" rx="24" ry="30" fill="#ff4757"/><ellipse cx="342" cy="105" rx="24" ry="30" fill="${lantern}"/></g>
- <rect x="62" y="286" width="235" height="18" fill="#5d3319"/><g><circle cx="100" cy="272" r="18" fill="#f6c453"/><circle cx="145" cy="272" r="18" fill="#ef476f"/><circle cx="190" cy="272" r="18" fill="#06d6a0"/><circle cx="235" cy="272" r="18" fill="#ffd166"/></g>
- ${cat}
- <g><rect x="228" y="306" width="42" height="42" rx="5" fill="#b5651d"/><path d="M249 306c-24-28-8-48 0-58 10 14 24 30 0 58" fill="#2a9d5c"/>${flower}</g>
- <rect y="356" width="560" height="84" fill="#2f2a44"/><g stroke="#ffd166" stroke-width="5" stroke-dasharray="28 22"><path d="M0 398h560"/></g>
- <g><circle cx="350" cy="380" r="24" fill="#111"/><circle cx="452" cy="380" r="24" fill="#111"/><path d="M350 380l42-48h48l12 48M392 332l-18-28h-34" fill="none" stroke="${scooter}" stroke-width="17" stroke-linecap="round"/><rect x="390" y="318" width="62" height="16" rx="8" fill="#222"/><circle cx="462" cy="330" r="12" fill="#fff7ae"/></g>
- </svg>`;
+function scene(right) {
+  const moon = right
+    ? '<circle cx="672" cy="84" r="34" fill="#ffe9a8"/><circle cx="690" cy="72" r="30" fill="#1d1745"/>'
+    : '<circle cx="672" cy="84" r="34" fill="#ffe9a8"/>';
+  const signText = right ? "鹽酥雞" : "珍珠奶茶";
+  const lantern = right ? "#37c8d9" : "#ff5a5a";
+  const windowFill = right ? "#2b2b3d" : "#ffd970";
+  const cat = right ? "" :
+    '<g fill="#f4f4f4"><ellipse cx="576" cy="492" rx="30" ry="18"/><circle cx="604" cy="476" r="14"/>' +
+    '<path d="M594 466 l4-12 8 10zM608 464 l8-10 4 12z"/><path d="M548 486 q-22-16-8-34" stroke="#f4f4f4" stroke-width="7" fill="none"/></g>';
+  const scooter = right ? "#37c8d9" : "#ff5a5a";
+  const flowers = right ? "#b388ff" : "#ff8fb2";
+  const star = right ? "" : '<path d="M416 58 l5 12 13 1-10 8 3 13-11-7-11 7 3-13-10-8 13-1z" fill="#fff3b0"/>';
+  return `<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="night market scene">
+  <rect width="800" height="600" fill="#1d1745"/>
+  ${moon}${star}
+  <circle cx="90" cy="60" r="3" fill="#fff"/><circle cx="240" cy="40" r="2.5" fill="#fff"/>
+  <circle cx="560" cy="46" r="3" fill="#fff"/><circle cx="730" cy="150" r="2.5" fill="#fff"/>
+  <rect x="40" y="120" width="150" height="330" fill="#2e2560"/>
+  <rect x="84" y="128" width="56" height="56" fill="${windowFill}"/>
+  <rect x="84" y="220" width="56" height="56" fill="#ffd970" opacity=".75"/>
+  <rect x="84" y="312" width="56" height="56" fill="#ffd970" opacity=".5"/>
+  <rect x="610" y="150" width="150" height="300" fill="#2e2560"/>
+  <rect x="660" y="190" width="52" height="52" fill="#ffd970" opacity=".7"/>
+  <rect x="660" y="282" width="52" height="52" fill="#ffd970" opacity=".45"/>
+  <path d="M150 300 L400 240 L650 300 L650 340 L150 340 Z" fill="#e63946"/>
+  <path d="M150 300 L400 240 L650 300" stroke="#ffcf4d" stroke-width="8" fill="none"/>
+  <rect x="180" y="340" width="440" height="130" fill="#fff3d6"/>
+  <rect x="180" y="340" width="440" height="16" fill="#8a5a2b"/>
+  <text x="240" y="238" font-size="44" font-weight="700" fill="#ffcf4d" text-anchor="middle"
+        font-family="sans-serif">${signText}</text>
+  <line x1="496" y1="120" x2="496" y2="158" stroke="#ffcf4d" stroke-width="3"/>
+  <ellipse cx="496" cy="182" rx="30" ry="24" fill="${lantern}"/>
+  <line x1="320" y1="96" x2="320" y2="128" stroke="#ffcf4d" stroke-width="3"/>
+  <ellipse cx="320" cy="150" rx="26" ry="21" fill="#ff9f43"/>
+  <circle cx="262" cy="416" r="17" fill="#ff8fb2"/><circle cx="322" cy="416" r="17" fill="#ffd970"/>
+  <circle cx="382" cy="416" r="17" fill="#8ce99a"/><circle cx="442" cy="416" r="17" fill="#74c0fc"/>
+  <circle cx="502" cy="416" r="17" fill="#ffa8a8"/>
+  <rect x="0" y="470" width="800" height="130" fill="#241d52"/>
+  <g><circle cx="118" cy="528" r="24" fill="#222"/><circle cx="222" cy="528" r="24" fill="#222"/>
+  <path d="M118 528 L160 478 L214 478 L222 528 L196 528 L186 496 L140 528 Z" fill="${scooter}"/>
+  <rect x="196" y="452" width="34" height="10" rx="5" fill="#333"/></g>
+  <g><rect x="356" y="486" width="56" height="40" fill="#b5651d"/>
+  <circle cx="366" cy="474" r="13" fill="${flowers}"/><circle cx="392" cy="462" r="15" fill="${flowers}"/>
+  <circle cx="410" cy="478" r="12" fill="${flowers}"/></g>
+  ${cat}
+  </svg>`;
 }
-function render(){leftBoard.innerHTML=scene(false);rightBoard.innerHTML=scene(true);
- found.forEach(id=>{const d=diffs.find(x=>x.id===id);[leftBoard,rightBoard].forEach(b=>addMark(b,d,'marker'))});update();}
-function addMark(board,d,cls){const el=document.createElement('div');el.className=cls;el.style.left=d.x+'%';el.style.top=d.y+'%';board.appendChild(el);}
-function update(){document.getElementById('found').textContent=found.size;document.getElementById('left').textContent=8-found.size;document.getElementById('misses').textContent=misses;}
-function fmt(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
-function startTimer(){clearInterval(timer);timer=setInterval(()=>{seconds++;time.textContent=fmt(seconds+penalty)},1000)}
-function clickBoard(e){if(found.size===8)return;const b=e.currentTarget,r=b.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
- const d=diffs.find(d=>!found.has(d.id)&&Math.hypot(x-d.x,(y-d.y)*1.27)<d.r);
- if(d){found.add(d.id);[leftBoard,rightBoard].forEach(bb=>addMark(bb,d,'marker'));msg.textContent='找到了：'+d.label+'！還剩 '+(8-found.size)+' 個。';
-  if(found.size===8){clearInterval(timer);msg.textContent='🎉 全部找齊！用時 '+fmt(seconds+penalty)+'，失誤 '+misses+' 次。眼睛很利欸。'}}
- else{misses++;penalty+=5;const m=document.createElement('div');m.className='miss';m.textContent='✕';m.style.left=x+'%';m.style.top=y+'%';b.appendChild(m);setTimeout(()=>m.remove(),650);msg.textContent='那邊一樣啦，+5 秒。';time.textContent=fmt(seconds+penalty)}
- update();}
-function giveHint(){const d=diffs.find(d=>!found.has(d.id));if(!d)return;penalty+=10;time.textContent=fmt(seconds+penalty);[leftBoard,rightBoard].forEach(b=>addMark(b,d,'hintPulse'));msg.textContent='提示圈起來了，+10 秒。';setTimeout(render,1600)}
-function restart(){found=new Set();misses=0;seconds=0;penalty=0;time.textContent='0:00';msg.textContent='重新開始，這次拚快一點。';render();startTimer()}
-leftBoard.onclick=clickBoard;rightBoard.onclick=clickBoard;render();startTimer();
-</script></body></html>
+const found = new Set();
+let seconds = 0, timer = null, over = false;
+const leftEl = document.getElementById("left");
+const clockEl = document.getElementById("clock");
+const msgEl = document.getElementById("msg");
+const panels = [document.getElementById("leftPanel"), document.getElementById("rightPanel")];
+function render() {
+  panels[0].innerHTML = scene(false);
+  panels[1].innerHTML = scene(true);
+  for (const d of DIFFS) if (found.has(d.id)) mark(d, "");
+  leftEl.textContent = String(DIFFS.length - found.size);
+}
+function mark(d, cls) {
+  for (const p of panels) {
+    const ring = document.createElement("div");
+    ring.className = "ring " + cls;
+    ring.style.left = d.x + "%";
+    ring.style.top = d.y + "%";
+    p.appendChild(ring);
+    if (cls === "hint") setTimeout(() => ring.remove(), 2100);
+  }
+}
+function startClock() {
+  clearInterval(timer);
+  timer = setInterval(() => { if (!over) { seconds++; clockEl.textContent = String(seconds); } }, 1000);
+}
+function reset() {
+  found.clear(); seconds = 0; over = false;
+  clockEl.textContent = "0"; msgEl.textContent = "";
+  render(); startClock();
+}
+for (const p of panels) {
+  p.addEventListener("click", (ev) => {
+    if (over) return;
+    const box = p.getBoundingClientRect();
+    const x = (ev.clientX - box.left) / box.width * 100;
+    const y = (ev.clientY - box.top) / box.height * 100;
+    const hit = DIFFS.find(d => !found.has(d.id) && Math.hypot(d.x - x, (d.y - y) * 1.33) <= d.r + 2);
+    if (hit) {
+      found.add(hit.id); mark(hit, "");
+      leftEl.textContent = String(DIFFS.length - found.size);
+      msgEl.textContent = found.size === DIFFS.length ? "" : "找到一個！還剩 " + (DIFFS.length - found.size) + " 個";
+      if (found.size === DIFFS.length) {
+        over = true; clearInterval(timer);
+        msgEl.textContent = "🎉 全部找齊！總時間 " + seconds + " 秒";
+      }
+    } else {
+      seconds += 5; clockEl.textContent = String(seconds);
+      msgEl.textContent = "那裡一樣啦，+5 秒";
+    }
+  });
+}
+document.getElementById("hintBtn").addEventListener("click", () => {
+  if (over) return;
+  const rest = DIFFS.filter(d => !found.has(d.id));
+  if (!rest.length) return;
+  seconds += 10; clockEl.textContent = String(seconds);
+  mark(rest[0], "hint");
+  msgEl.textContent = "提示在閃的那圈，+10 秒";
+});
+document.getElementById("againBtn").addEventListener("click", reset);
+reset();
+</script>
+</body>
+</html>
