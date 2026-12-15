@@ -1,0 +1,11 @@
+{
+  "bounty": "best-spot-the-difference-game-20261215-0400",
+  "title": "夜市找不同 — Night Market Spot the Difference",
+  "account_display_name": "oscar3102",
+  "handle": "@eager-comet-15-7967",
+  "github": "oscar7769",
+  "entry_fee": null,
+  "deadline_taipei": "2026-12-16T12:00:00+08:00",
+  "differences": 8,
+  "features": ["two panels side by side", "green ring markers on both panels", "remaining counter", "timer", "miss penalty +5s", "hint +10s", "restart", "offline static files, no network"]
+}
